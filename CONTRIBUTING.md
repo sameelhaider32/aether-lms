@@ -25,8 +25,8 @@ The development-only PowerPoint generator's `image-size` dependency is overridde
 - `npm run test:browser`: main Chrome extension regressions, including reader resizing/zoom, attachment previews, native pins, assignment state colors/deadline transitions, and device-local opened-file history/reset behavior.
 - `node tests/fallbacks.cjs`: WebGL-disabled and cancellation checks.
 - `npm run test:search-fixes`: reported filename/Gradebook/ZIP regressions with fictional data and a real unpacked extension.
-- `npm run test:session-cache`: broker lifecycle/quota/sender checks and fictional real-extension reload/tab/browser restart, invalidation and incremental reuse.
-- `npm run test:contents`: focused fictional document extraction, consent/privacy/cancellation and content-result UI smoke.
+- `npm run test:contents`: document index search core and worker checks (sender/account/token, limits, restart persistence), then the fictional real-extension background indexing, ranking, related documents, change detection, pause/clear and account switch smoke.
+- Background document indexing is paused in every other browser suite by `tests/index-quiet.cjs` (loaded through `tests/fixtures.cjs`), so their request assertions only see the feature under test. Set `AETHER_INDEXING=on` before requiring the fixtures to keep it running.
 - `npm run test:spotlight`: focused ranking/browser smoke using fictional intercepted responses, including keyboard/frame entry, native links, privacy, cancellation, preview reuse and both themes.
 - `npm run test:theme`: focused theme switching, storage, frames, reader chrome and native-control smoke checks. `node tests/gradebook-chart.cjs` also covers both statistics modal variants and live monochrome chart switching.
 - `npm run test:v2-performance`: reproducible fictional Home/300-file Resources measurements; compare runs on the same browser and hardware. See `docs/v2-performance.md` for methodology and limits.

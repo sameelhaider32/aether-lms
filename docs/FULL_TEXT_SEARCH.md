@@ -1,56 +1,71 @@
-# Spotlight document contents
+# Spotlight document index
 
-The Spotlight palette includes a **Contents** category and **Index document contents** action. Document search, introduced in 1.8 and extended with protected browser-session caching in 1.8.2, remains available in Aether 2.0. Original and Monochrome use the shared Geist typography and controls while retaining Home, the sidebar, graphics, motion settings, cards and native academic workflows. The rejected spatial-home design is excluded.
+Spotlight searches inside your course documents. Type a word such as `kubernetes` and every indexed lecture, handout or spreadsheet that contains it appears, best match first, with the passage and its page, slide, cell or line. Below them, **Related documents** lists files that share the vocabulary of the best matches (for `kubernetes`: files about pods, containers or Docker) even if they never use the word you typed.
 
-## Use
+## How documents get indexed
 
-Reload Aether in `chrome://extensions`, refresh the LMS tab, open Spotlight, then choose **Index document contents**. Choose a course/folder scope or available documents across courses, select files and press **Start indexing**. Nothing is selected automatically. The selector uses the Download Manager's shared tree. Opening Spotlight now discovers filename metadata automatically within bounds; **Search more available resources** refreshes roots and continues discovery, without reading file bodies. A search course filter can target Blockchain or another course. Filename search needs no content indexing; only inside-document text requires this explicit selection/opt-in. Refresh the discovered list afterward. Discovery coverage and selection counts are explicitly partial. The list displays at most 300 files per chosen scope and 200 discovered folder filters; course filters narrow larger lists. At most 3,000 discovered resource descriptors are offered by Spotlight.
+While an LMS tab is open and Aether is on, Aether indexes in the background:
 
-Progress distinguishes processed files from successfully indexed documents and includes per-file outcomes and **Cancel indexing**. Already indexed documents survive cancellation and, in 1.8.2, completed checkpoints survive LMS refreshes and closed/reopened tabs for the current Chrome session. OFF/logout/account changes or explicit Clear indexed contents clear the shared cache; Chrome restart/extension reload clears it too. See [SESSION_CACHE.md](SESSION_CACHE.md). Start indexing reuses unchanged indexed text and indexes new/changed selections; Refresh selected contents explicitly replaces old text. Copyright-required files are skipped: **Handle notice in preview** opens the existing consent flow. Only **Yes, accept and preview**, followed by a successful authorized read, can index that selected file. No batch automatically acknowledges a notice.
+1. About eight seconds after a page settles, it registers your courses and lists each course's Resources folders through the same read-only `/direct/content/resources/…json?depth=1` requests the Download Manager uses, one folder at a time.
+2. It then reads each supported file once, one at a time with a short pause between files, extracts the text with the packaged helper and stores it in the index.
+3. Folders are listed again after six hours. A file whose modification time changed is read again; a file that disappeared leaves the index; unchanged files are never read twice.
 
-The session checkbox or the footer of a deliberately opened supported preview offers **Include opened documents in Spotlight**. Once opted in, subsequent deliberate supported previews/original opens are eligible. Hover never indexes or opts in. A successful pinned preview reuses its existing downloaded bytes, including a previously hovered preview that is then deliberately pinned. Original clicks are never delayed/intercepted for indexing; navigation away may cancel indexing, so Preview is the reliable route. Switching off that checkbox stops automatic opened-document jobs without clearing explicit batch results. **Clear indexed contents** clears text and the opt-in.
+Work continues across page loads: anything interrupted by navigation is picked up on the next page. Only one LMS tab indexes at a time. A file you open in the reader is indexed from the bytes already downloaded, so nothing is fetched twice.
 
-Search a phrase or multiple words, optionally in **Contents**. Each document has one result with its strongest safe text-node/mark excerpt, location and number of matching passages (not an exact occurrence count; overlapping chunks can match). Exact normalized phrases outrank nearby/scattered terms; exact/title-containing metadata remains prominent. The content inverted index is separate from Spotlight's metadata/fuzzy ranker. All/Files combine and deduplicate metadata/content results. Queries do not fetch. A no-match result means no match among the indexed subset, not no such document in the LMS. Empty Contents queries do not browse all stored passages.
+Files behind a Sakai copyright notice are never acknowledged automatically. They are listed under **Document index**; open one in the reader, accept the notice yourself, and it is indexed from that copy.
 
-**Preview** or Alt+Enter uses the existing authenticated reader. **Open original** or Enter preserves native destinations/handlers. The identified page/slide/cell/line is shown in the result; readers open normally, without new deep-link behavior.
+**Document index** in Spotlight shows progress (files found, documents searchable, what is still waiting and why files were skipped), **Pause indexing / Resume indexing**, and **Clear index**, which deletes all indexed text and leaves indexing paused.
 
-## Extraction and boundaries
+## Search
 
-- **PDF:** bundled PDF.js text-content streams, page references, no canvas or OCR. Blank/image-only PDFs report no extractable text. Password-protected, corrupt and unsupported files fail gracefully.
-- **DOCX:** main-document paragraphs and table text, paragraph references. Direct hidden runs/deleted runs are excluded; no altChunks, headers/footnotes/comments or active embeds.
-- **PPTX:** slide order from presentation relationships; visible slide paragraphs, shapes and tables with original slide numbering. Hidden slides/shapes, notes, masters, chart/SmartArt internals and embeds are excluded.
-- **XLSX:** visible sheets, rows and columns, matching the reader's first 500 rows / 50 columns. Rich/shared/inline text and cached numeric/boolean/string/formula results have sheet/cell references. Missing formula results are omitted and coverage labeled partial; formulas are never evaluated. Numeric/date values may be raw stored values rather than formatted display strings.
-- **Plain text:** UTF-8 or BOM-marked UTF-16, line references. TXT, MD/Markdown, CSV, JSON, LOG, PY, JS/TS/JSX/TSX, JAVA, C/CPP/H/HPP, CSS, HTML, XML, YAML/YML, SQL, SH, R, RB, GO, RS, IPYNB. Markup/code stays inert; source/notebook files are raw text. Unsupported binary encodings fail safely.
+- **Whole-document ranking.** Documents are ranked with BM25 over all of their text: more mentions and shorter documents rank higher, and rare words count more than common ones. Documents that contain every word you typed come before documents that contain some of them. The exact phrase and words in the file name add a bonus.
+- **Word forms.** A conservative English stemmer joins `cluster`, `clusters`, `clustering` and `clustered`; `cache`, `caches` and `caching`. Stop words (`the`, `of`, `and`…) are ignored.
+- **Typing and typos.** The last word matches by prefix while you type (`kuber` finds Kubernetes). A word that is not in the index matches the closest indexed words (one edit for words of four to seven letters, two for longer words).
+- **Related documents.** The words that the best matches share, or that the top match repeats, and that are not common across your whole index, are searched as well. Those documents are shown under a separate heading with the words they share. They come only from your own indexed documents; there is no external model or service.
+- Queries never fetch anything; they are answered from the index.
 
-Course resource descriptors must pass the existing canonical same-origin `/access/content/group/...` validator. Unsupported/private user-area/external references retain their original preview/navigation behavior but are not indexed. Extraction covers supported structures, not a promise of complete visual document semantics. Phrases must occur inside an indexed passage/location, not across pages/slides/cells or separate paragraphs/lines. Legacy DOC/PPT/XLS, encrypted Office, audio/video/images/transcription and OCR are unsupported.
+## Extraction
 
-## Actual bounds
+- **PDF:** bundled PDF.js text, page references, no OCR. Scanned/image-only PDFs report no readable text. Encrypted, corrupt and unsupported files fail safely.
+- **DOCX:** main-document paragraphs and tables; hidden and deleted runs, headers, footnotes, comments and embeds are excluded.
+- **PPTX:** visible slides in presentation order, shapes and tables; hidden slides, notes, masters and embeds are excluded.
+- **XLSX:** visible sheets, rows and columns (the reader's first 500 rows / 50 columns), stored values with cell references; formulas are never evaluated.
+- **Text and source:** TXT, MD, CSV, JSON, LOG, PY, JS/TS/JSX/TSX, JAVA, C/CPP/H/HPP, CSS, HTML, XML, YAML, SQL, SH, R, RB, GO, RS, IPYNB, as inert text with line references.
+
+Legacy DOC/PPT/XLS, encrypted Office files, audio, video, images and OCR are not supported.
+
+## Limits
 
 | Item | Limit |
 |---|---|
-| Concurrency | 1 read/extraction across opened-document and explicit batch jobs |
-| Batch / session documents | 100 selected files per batch; 100 indexed documents per session |
-| Batch body bytes | 64 MiB, including failed/copyright reads; streaming abort at boundary (one network chunk can cross it) |
-| Per file | PDF 12 MiB; OOXML 8 MiB; text 128 KiB, all at/below preview ceilings |
-| Timeout | 30 seconds per file read plus extraction; helper also has its own 30-second fail-safe |
-| Queued reused bytes | 24 MiB; excess previews report busy and need an explicit retry |
-| Extracted text | 200,000 characters / 2,000 location units per document |
-| Search chunks | Up to 400/document; 800 characters, 200-character overlap within a location |
-| Total text index | 2,000,000 characters including overlap; 4,000 chunks; bounded postings/descriptors |
-| PDF / PPTX | First 150 pages / slide positions, then **Partially indexed** |
-| Office ZIP | Existing archive guard plus 1,500 entries, 8 MiB expanded/entry, 64 MiB expanded total, 2 MiB per relevant XML part |
-| UI results | 30 combined document/metadata results |
+| Reads | One file at a time, about 1.2 s apart (3 s while the tab is hidden); 30 seconds per file |
+| File size | PDF 12 MiB; DOCX/PPTX/XLSX 8 MiB; text 128 KiB. Larger files are listed as too large and not downloaded when Sakai reports the size |
+| Office archives | Existing archive guard plus 1,500 entries, 8 MiB expanded per entry, 64 MiB expanded total, 2 MiB per XML part |
+| Text per document | 200,000 characters, 400 passages of 800 characters (200-character overlap); more is marked **Partially indexed** |
+| Documents | 5,000 |
+| Retries | A file that failed to read is retried after 12 hours, at most three times |
+| Results | 60 ranked documents plus up to 10 related documents |
 
-The lower Office byte/archive ceilings reserve memory for parsing and protect UI responsiveness. PDF text is streamed and pages processed individually. Office decompression verifies actual output sizes, even for unused media, before reading retained XML; declared central-directory sizes alone are insufficient. XML rejects DTD/entities, does not follow external relationships, and yields between archive entries/slides/worksheet rows. No worksheet dimension expansion. Truncation, missing cached formula results or bounds produce **Partially indexed**, never complete-coverage claims. If the index is full before any chunks fit, the file reports the limit and is not counted successful.
+## Privacy and storage
 
-## Privacy and architecture
+The index lives in IndexedDB of the extension's own origin, owned by Aether's background worker. LMS pages, including the Sakai page Aether runs on, cannot open it. Content scripts reach it only through `chrome.runtime` messages, and the worker accepts them only from Aether's own top-level frame on an LMS `/portal` page.
 
-`src/spotlight-content.js` separates descriptors, validated ResourceAccess reads, helper lifecycle, chunking/postings/ranking and session jobs. `src/spotlight-content-ui.js` owns selection/progress. `preview/content.html` / `content-extract.js` are one-use extension helpers using only packaged PDF.js/JSZip and inert XML/plain text; no preview rendering pipeline is copied. The parent and helper validate exact source window, LMS/extension origins, random token, message type and bounded ArrayBuffer/result shapes. The helper accepts bytes only, not arbitrary resource URLs, and web accessibility remains restricted to the LMS origin. Removing it on cancellation/timeout releases the parser/PDF worker.
+The index belongs to one account, identified by a SHA-256 hash of the authoritative Sakai user ID. Every request must carry that hash and a random token issued on connect. Signing out or switching Aether off stops indexing and searching until the same account is verified again; the stored text stays. Signing in as a different account wipes the index before anything is shown. **Clear index** deletes everything.
 
-Text, postings, descriptors, reports, queries and opt-in are memory-only. Version 1.8.2 checkpoints bounded completed chunks/locations and opt-in in trusted-only chrome.storage.session through a validated background broker. This temporary Chrome memory survives page/tab departure and worker suspension, and clears on browser restart/extension reload. Current account/resource metadata are checked before restore. Queries, postings, original bytes and jobs are not checkpointed. No durable document storage, IndexedDB, telemetry, external services, remote dependencies or new Chrome permission. See [SESSION_CACHE.md](SESSION_CACHE.md). Existing preview file-history hashes/timestamps and appearance preferences retain their existing behavior; normal browser network caching still applies. The existing same-origin ResourceAccess logic retains manual redirects, authorized session cookies and exact-resource copyright validation. A 401/login page clears contents; a 403 is a per-file permission outcome. OFF, logout/login DOM, observed identity change, unavailable identity clears shared contents and aborts pending work. Document/pagehide discards page-local state and cancels unfinished work while retaining completed session checkpoints with epoch guards against late results. The existing changed-account lock requires a page refresh. The authoritative session helper is rechecked at file boundaries, focus/restoration and every 30 seconds while content state exists; changes cannot be detected before Sakai exposes them.
+Stored: file names, course titles, LMS resource paths and modification stamps, indexing state per file, extracted text in passages, and word statistics. Not stored: original file bytes, queries or result history. Nothing is sent anywhere; there is no analytics, LLM, remote model or new permission. File reads use your signed-in session, GET requests, manual redirects and the reader's copyright validation.
 
-## Focused verification
+## Architecture
 
-`npm run test:contents` / `node tests/spotlight-content.cjs`: a real unpacked extension, isolated fresh Chromium profile, fictional intercepted GETs only. Covers PDF page references, DOCX paragraphs/table, PPTX visible/hidden slides, XLSX stored values/cell and hidden sheet/row/column exclusion, TXT/CSV/source text, fictional phrase snippets, safe highlights/deduplication, unsupported/scanned/encrypted/corrupt/oversized/expanded ZIP and malicious XML, copyright/403 skips and explicit preview acceptance, cancellation, no hover indexing, reused preview bytes, OFF/identity clearing, no durable private text/IndexedDB or external traffic, keyboard and both themes/narrow viewport. The small checked-in encrypted PDF contains only a blank page and the fixture password `fixture-only-password` (generated locally with pypdf); other documents reuse fictional Office fixtures/JSZip and a tiny local PDF fixture generator. No new test dependency.
+- `src/content-search-core.js`: folding, stop words, stemming, edit distance, BM25 and related-term selection. Pure functions shared by the worker and the tests.
+- `src/content-index-store.js`: the IndexedDB stores (course folders, files and their state, documents, passages, postings), listing and change detection, the work queue, ranked search and related documents.
+- `src/spotlight-cache-worker.js`: the background worker that owns the index and checks every message's sender, account and token.
+- `src/spotlight-content-cache.js`: the content-side message client.
+- `src/spotlight-content.js`: the background indexer in the LMS tab (folder walk, paced reads, extraction through `preview/content.html`, reader hand-off) and the query interface Spotlight renders from.
+- `src/spotlight-content-ui.js`: the Document index panel.
 
-The existing `node tests/spotlight.cjs` focused smoke also passed for retained filename/course/tool/academic navigation, frame entry/focus, native form/assessment shortcut guards, shared discovery, session isolation and theme behavior. No full local suite, stress run, packaging or live academic material/action was used. Authenticated deployment-specific variations remain unverified. Existing repository CI may run its normal checks after push.
+## Tests
+
+`npm run test:contents` runs:
+
+- `tests/content-index.cjs`: the search core in Node (stemming, parsing, typo distance, related terms, BM25), then the worker in Chromium with the unpacked extension: sender trust, account and token checks, rejection of foreign URLs and path traversal, size limits, account switching, the one-tab lease and persistence across a browser restart.
+- `tests/spotlight-content.cjs`: a fictional course with two folders and every supported format. It checks that nothing is read during startup, that every folder is listed and every supported file read once in the background, ranking, word forms, prefixes, typos, related documents, hidden-content exclusion, the palette and Document index panel, copyright notices accepted in the reader, persistence across page loads, re-reading only changed or new files, removal, pause, clear, resume, an account switch, and that the page cannot see the index. All LMS requests are intercepted and must be GETs to the LMS origin.

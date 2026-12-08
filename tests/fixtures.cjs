@@ -1,3 +1,7 @@
+/* Background document indexing makes LMS requests on any page left open. Suites that test other features
+   start with it paused, set in the extension worker before any page opens; the document index suites set
+   AETHER_INDEXING=on before requiring this file. */
+require('./index-quiet.cjs');
 const origin = 'https://lms.lums.edu.pk';
 const tools = ['Overview','Resources','Assignments','Tests & Quizzes','Gradebook','Announcements'];
 const route = (tool='Overview', extra='') => `${origin}/portal/site/cs200/page/${encodeURIComponent(tool)}?tool=${encodeURIComponent(tool)}${extra}`;
