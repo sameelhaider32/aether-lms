@@ -18,10 +18,9 @@
  const read=(...args)=>globalThis.AetherResourceAccess.read(...args);
  function success(state){if(!active(state)||state.failed)return;state.rendered=true;if(state.pinned&&!state.recorded){state.recorded=true;globalThis.AetherFileState?.opened(state.info,true).catch(()=>{});}contentOffer(state);}
  function contentOffer(state){
-  const service=top.AetherSpotlightContent;if(!service||!state.pinned||!state.contentResult||!service.supported.has(state.info.extension))return;
-  if(!state.contentNoted){state.contentNoted=true;service.opened(state.info,state.contentResult);}
-  if(state.contentOffer)return;const b=el('button','ae-preview-content-optin',service.snapshot().opted?'Opened documents included this session':'Include opened documents in Spotlight');b.type='button';
-  b.onclick=()=>{service.optIn(state.info,state.contentResult);b.textContent='Opened documents included this session';};state.contentOffer=b;state.panel.querySelector('.ae-preview-footer').append(b);
+  // A document the student opened is added to the Spotlight index from the bytes already downloaded.
+  const service=top.AetherSpotlightContent;if(!service||!state.pinned||!state.contentResult||!service.supported.has(state.info.extension)||state.contentNoted)return;
+  state.contentNoted=true;service.opened(state.info,state.contentResult);
  }
  function problem(state,kind='unavailable'){if(active(state))globalThis.AetherFileState?.problem(state.info,kind).catch(()=>{});}
  function fileBadge(card,wrap){

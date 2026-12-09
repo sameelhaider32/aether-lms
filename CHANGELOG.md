@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Spotlight document index
+
+- Index course documents automatically: while an LMS tab is open, list each course's Resources folders and read each supported file once, one at a time, then keep the text in an on-disk index owned by the extension worker (IndexedDB of the extension origin, not readable by LMS pages). Only new or changed files are read again; removed files leave the index. Copyright-notice files are indexed after the student accepts the notice in the reader.
+- Rank documents with BM25 over their whole text, with full matches ahead of partial ones and bonuses for the exact phrase and title words. Match word forms (conservative English stemming), a word still being typed, and small typos.
+- Add **Related documents**: files sharing the best matches' uncommon vocabulary, learned from the student's own index only.
+- Replace the manual selection panel and the browser-session cache with a **Document index** panel (progress, skipped files, Pause/Resume, Clear) and a one-account index: sign-out or OFF pauses it, a different account wipes it.
+- Replace the session-cache tests with `tests/content-index.cjs` and rewrite `tests/spotlight-content.cjs` around automatic indexing. See `docs/FULL_TEXT_SEARCH.md`.
+
 ## 2.1.0 — Minimal Workspace
 
 - Add a third selectable appearance with neutral light tokens, horizontal primary/contextual navigation and a preserved native All Tools drawer.

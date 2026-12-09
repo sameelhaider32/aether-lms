@@ -144,7 +144,8 @@
   const byId=new Map(text.map(r=>[r.metadata.id,r])),seen=new Set(),ranked=[];
   for(const row of metadata){const match=byId.get(row.metadata?.id);if(match){seen.add(match.metadata.id);ranked.push({...row,...match,key:row.key});}else ranked.push(row);}
   const exact=ranked.filter(r=>search.fold(r.title).includes(search.fold(input.value))&&input.value.trim()),rest=ranked.filter(r=>!exact.includes(r));
-  return [...exact,...text.filter(r=>!seen.has(r.metadata.id)),...rest].slice(0,30);
+  const related=(contents?.related(input.value).results||[]).filter(r=>(!courseScope||r.siteId===courseScope)&&!seen.has(r.metadata.id)&&!byId.has(r.metadata.id)&&!metadata.some(m=>m.metadata?.id===r.metadata.id));
+  return [...[...exact,...text.filter(r=>!seen.has(r.metadata.id)),...rest].slice(0,50),...related.slice(0,10)];
  }
  function render(reset=false){
   if(!dialog)return;const previous=reset?null:matches[selected]?.key;
@@ -152,11 +153,12 @@
   list.replaceChildren();
   for(const [i,row]of matches.entries()){
    const option=el('li','ae-spot-option');option.id='ae-spot-result-'+i;option.setAttribute('role','option');option.dataset.index=i;
+   if(row.related&&!matches[i-1]?.related){const terms=contents?.related(input.value).terms||[];const head=el('li','ae-spot-related-head','Related documents'+(terms.length?' · they mention '+terms.slice(0,5).join(', '):''));head.setAttribute('role','presentation');list.append(head);}
    const icon=el('span','ae-spot-icon',{course:'C',tool:'↗',assignment:'A',resource:'F',folder:'▱',event:'E',announcement:'N',command:'⌘',content:'¶',grade:'G'}[row.type]);icon.setAttribute('aria-hidden','true');
    const copy=el('span','ae-spot-result-copy'),title=el('span','ae-spot-result-title');highlight(title,row.title);copy.append(title,el('span','ae-spot-result-meta',[row.course,row.meta].filter(Boolean).join(' · ')));if(row.snippet){const snippet=el('span','ae-spot-snippet');highlight(snippet,row.snippet);copy.append(snippet);}option.append(icon,copy,el('span','ae-spot-type',row.type));list.append(option);
   }
-  if(!matches.length)list.append(el('li','ae-spot-empty',input.value?'No matches among indexed records and documents. Some documents have not been indexed. Search more documents below.':'No results in this category yet. Native navigation and available commands remain accessible.'));
-  const snapshot=store.snapshot(),contentState=contents?.snapshot()||{};status.textContent=snapshot.blocked?'Session changed. Refresh your LMS tab to search this account.':(!snapshot.scope?'Verifying session · private metadata unavailable until confirmed.':`${index.filter(r=>r.type==='resource'&&(!courseScope||r.siteId===courseScope)).length} files searchable by name · ${index.filter(r=>r.type==='grade'&&(!courseScope||r.siteId===courseScope)).length} Gradebook items · ${contents?.snapshot().documents||0} documents indexed · ${matches.filter(r=>r.snippet).length} documents matched · incomplete coverage; file names need no content index; use Index document contents to search inside files`)+(contentState.restoring?' · Restoring Chrome session cache…':contentState.cacheStatus?' · '+contentState.cacheStatus:'')+(message?' · '+message:'');
+  if(!matches.length)list.append(el('li','ae-spot-empty',input.value?'No matches. Documents that are still waiting to be indexed are not searched yet; see Document index below.':'No results in this category yet. Native navigation and available commands remain accessible.'));
+  const snapshot=store.snapshot(),contentState=contents?.snapshot()||{};status.textContent=snapshot.blocked?'Session changed. Refresh your LMS tab to search this account.':(!snapshot.scope?'Verifying session · private metadata unavailable until confirmed.':`${index.filter(r=>r.type==='resource'&&(!courseScope||r.siteId===courseScope)).length} files searchable by name · ${index.filter(r=>r.type==='grade'&&(!courseScope||r.siteId===courseScope)).length} Gradebook items · ${contentState.documents||0} documents searchable inside${contentState.running&&contentState.auto?' · indexing in the background':contentState.auto===false?' · indexing paused':''} · ${matches.filter(r=>r.snippet&&!r.related).length} documents matched`)+(message?' · '+message:'');
   dialog.querySelector('[data-spot-cancel]').hidden=!job;
   for(const b of dialog.querySelectorAll('[data-spot-discover]'))b.disabled=!!job||snapshot.blocked;
   const contentButton=dialog.querySelector('[data-spot-content]');if(contentButton)contentButton.disabled=snapshot.blocked;updateSelection(false);
@@ -194,7 +196,7 @@
   scopeSelect.onchange=()=>{courseScope=scopeSelect.value;cancel();render(true);discover('resources',true);};
   dialog.append(head,input,scopeLabel,filters,list,status,discovery,footer);document.body.append(dialog);scopeOptions();
   contentUI=globalThis.AetherSpotlightContentUI?.mount(dialog,meta=>perform({metadata:meta,url:meta.url},true));
-  const contentButton=button('Index document contents',()=>{ready().then(()=>contentUI?.show());});contentButton.dataset.spotContent='';discovery.append(contentButton);
+  const contentButton=button('Document index',()=>{ready().then(()=>contentUI?.show());});contentButton.dataset.spotContent='';discovery.append(contentButton);
   contentUnsubscribe=contents?.subscribe(()=>{if(dialog)render();});
   dialog.addEventListener('cancel',event=>{event.preventDefault();close();});dialog.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close();}},{capture:true});dialog.addEventListener('click',event=>{if(event.target===dialog){const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)close();}});
   list.addEventListener('click',event=>{const n=event.target.closest('[data-index]');if(n)perform(matches[Number(n.dataset.index)]);});
